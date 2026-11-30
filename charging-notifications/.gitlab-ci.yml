@@ -1,0 +1,35 @@
+stages: [build, test, security]
+
+variables:
+  MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
+
+cache:
+  paths: [.m2/repository]
+
+build:
+  stage: build
+  image: maven:3.9-eclipse-temurin-17
+  script: mvn -B -DskipTests package
+  artifacts:
+    paths: [target/*.jar]
+
+test:
+  stage: test
+  image: maven:3.9-eclipse-temurin-17
+  script: mvn -B test
+  artifacts:
+    when: always
+    reports:
+      junit: target/surefire-reports/TEST-*.xml
+
+trivy:
+  stage: security
+  image:
+    name: aquasec/trivy:0.76.2
+    entrypoint: [""]
+  script:
+    - trivy fs --scanners vuln --format table --exit-code 0 .
+    - trivy fs --scanners vuln --format json --output trivy-report.json .
+  artifacts:
+    when: always
+    paths: [trivy-report.json]

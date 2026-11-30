@@ -1,0 +1,12 @@
+reportId: DR-2026-11-000207
+vin: SYNEV2CA8SA900203
+capturedAt: "2026-11-22T17:40:03Z"
+odometerKm: 118904
+softwareVersion: "2.5.9"
+battery:
+  stateOfChargePct: 41.0
+  stateOfHealthPct: 76.8
+  packVoltage: 861.7
+  cellTempMaxC: 35.2
+  cellTempMinC: 29.9
+troubleCodes: []

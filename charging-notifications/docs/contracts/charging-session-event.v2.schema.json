@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.cvc.example/charging/charging-session-event.v2.json",
+  "title": "ChargingSessionEvent",
+  "type": "object",
+  "required": ["eventId", "eventType", "sessionId", "vin", "customerId", "stationId", "occurredAt"],
+  "properties": {
+    "eventId": {"type": "string", "description": "Producer-assigned id; consumers de-duplicate on this field"},
+    "eventType": {"enum": ["SESSION_STARTED", "SESSION_COMPLETED", "SESSION_INTERRUPTED", "SESSION_FAULTED"]},
+    "sessionId": {"type": "string", "pattern": "^CS-[0-9]{4}-[0-9]{4}-[0-9]{5}$"},
+    "vin": {"type": "string", "pattern": "^[A-HJ-NPR-Z0-9]{17}$"},
+    "customerId": {"type": "string", "pattern": "^CUST-[0-9]{6}$"},
+    "stationId": {"type": "string"},
+    "connectorType": {"enum": ["CCS1", "NACS", "J1772"]},
+    "occurredAt": {"type": "string", "format": "date-time"},
+    "energyDeliveredKwh": {"type": "number", "minimum": 0},
+    "stateOfChargePct": {"type": "number", "minimum": 0, "maximum": 100},
+    "faultCode": {"type": ["string", "null"], "description": "OCPP 1.6 ChargePointErrorCode when eventType is SESSION_FAULTED"}
+  },
+  "additionalProperties": false
+}

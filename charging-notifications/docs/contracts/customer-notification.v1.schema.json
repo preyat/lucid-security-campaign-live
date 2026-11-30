@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.cvc.example/notifications/customer-notification.v1.json",
+  "title": "CustomerNotification",
+  "type": "object",
+  "required": ["notificationId", "customerId", "sessionId", "channel", "templateId", "title", "body", "createdAt"],
+  "properties": {
+    "notificationId": {"type": "string", "format": "uuid"},
+    "customerId": {"type": "string"},
+    "sessionId": {"type": "string"},
+    "channel": {"enum": ["PUSH", "EMAIL"]},
+    "templateId": {"enum": ["charging.started.v1", "charging.completed.v2", "charging.interrupted.v1", "charging.faulted.v1"]},
+    "title": {"type": "string"},
+    "body": {"type": "string"},
+    "createdAt": {"type": "string", "format": "date-time"}
+  }
+}

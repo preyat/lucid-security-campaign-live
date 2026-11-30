@@ -1,0 +1,20 @@
+reportId: DR-2026-11-000184
+vin: SYNEV1AA1RA900101
+capturedAt: "2026-11-21T08:14:52Z"
+odometerKm: 41287
+softwareVersion: "2.6.4"
+battery:
+  stateOfChargePct: 63.5
+  stateOfHealthPct: 94.2
+  packVoltage: 884.1
+  cellTempMaxC: 31.8
+  cellTempMinC: 27.4
+troubleCodes:
+  - code: P0AA6
+    ecu: BMS
+    severity: CRITICAL
+    description: Hybrid/EV battery voltage system isolation fault
+  - code: U0100
+    ecu: VCU
+    severity: WARNING
+    description: Lost communication with ECM/PCM "A"

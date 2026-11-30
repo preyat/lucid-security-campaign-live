@@ -1,0 +1,18 @@
+[project]
+name = "warranty-reporting"
+version = "0.9.2"
+description = "Warranty claim intake and operational reporting"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "fastapi==0.165.0",
+    "python-multipart==0.0.17",
+    "pydantic==2.14.4",
+    "httpx==0.29.0",
+    "uvicorn==0.55.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==9.2.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

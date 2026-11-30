@@ -1,0 +1,19 @@
+stages: [test, security]
+
+test:
+  stage: test
+  image: python:3.11-slim
+  script:
+    - pip install -r requirements.txt
+    - python -m pytest --junitxml=pytest.xml
+  artifacts:
+    when: always
+    reports:
+      junit: pytest.xml
+
+pip-audit:
+  stage: security
+  image: python:3.11-slim
+  script:
+    - pip install pip-audit==2.10.1
+    - pip-audit -r requirements.txt

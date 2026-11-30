@@ -1,0 +1,8 @@
+target/
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+.idea/
+*.iml
+dependency-check-report.*

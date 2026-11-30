@@ -1,0 +1,11 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: vehicle-diagnostics
+
+diagnostics:
+  report-dir: ${DIAGNOSTICS_REPORT_DIR:/var/lib/vehicle-diagnostics/reports}
+  battery-soh-degraded-threshold-pct: 80.0
+

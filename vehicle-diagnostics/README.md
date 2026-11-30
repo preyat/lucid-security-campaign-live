@@ -1,0 +1,58 @@
+# vehicle-diagnostics
+
+Ingests YAML diagnostic reports uploaded by the vehicle telematics gateway, keeps the report history per VIN, and exposes vehicle health for Service and Fleet tooling.
+
+Owner: Connected Vehicle Platform team (`#cvp-diagnostics`).
+
+## Architecture
+
+```
+telematics-gateway ──YAML──▶ POST /api/v1/diagnostics/reports
+                                   │
+                         DiagnosticReportParser (SnakeYAML)
+                                   │
+                           DiagnosticService ──▶ in-memory store (per VIN)
+                                   │
+       GET /api/v1/vehicles/{vin}/health | /diagnostics       export ──▶ diagnostics.report-dir
+                                                    GET /api/v1/diagnostics/exports?name=
+```
+
+| Package | Responsibility |
+|---|---|
+| `parser` | YAML report format (load and dump) |
+| `vin` | VIN format and check-digit validation |
+| `service` | Ingest rules, health status, export |
+| `web` | REST controllers and error mapping |
+
+Health status precedence: any `CRITICAL` trouble code → `SERVICE_REQUIRED`; battery state of health below `diagnostics.battery-soh-degraded-threshold-pct` → `BATTERY_DEGRADED`; any other code → `ATTENTION`; otherwise `OK`.
+
+## API
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/api/v1/diagnostics/reports` | Body: YAML report, `Content-Type: application/x-yaml` |
+| GET | `/api/v1/vehicles/{vin}/diagnostics` | Reports, newest first |
+| GET | `/api/v1/vehicles/{vin}/health` | 404 if no reports |
+| POST | `/api/v1/vehicles/{vin}/diagnostics/export` | Writes latest report to the export directory |
+| GET | `/api/v1/diagnostics/exports?name=` | Downloads an exported report |
+
+Report format example: `src/test/resources/reports/air-touring-critical.yaml`.
+
+## Development
+
+Requirements: JDK 17, Maven 3.6+.
+
+```bash
+mvn test                      # unit + integration tests
+mvn spring-boot:run           # http://localhost:8081
+DIAGNOSTICS_REPORT_DIR=/tmp/vd-reports mvn spring-boot:run
+```
+
+```bash
+curl -X POST localhost:8081/api/v1/diagnostics/reports \
+  -H 'Content-Type: application/x-yaml' \
+  --data-binary @src/test/resources/reports/air-touring-critical.yaml
+curl localhost:8081/api/v1/vehicles/SYNEV1AA1RA900101/health
+```
+
+All VINs and reports in this repository are synthetic (WMI `SYN` is not an assigned manufacturer code).

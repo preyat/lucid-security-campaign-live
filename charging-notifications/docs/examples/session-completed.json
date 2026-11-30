@@ -1,0 +1,13 @@
+{
+  "eventId": "EVT-7f3a91",
+  "eventType": "SESSION_COMPLETED",
+  "sessionId": "CS-2026-1124-00981",
+  "vin": "SYNEV1AA1RA900101",
+  "customerId": "CUST-100231",
+  "stationId": "STN-SFO-0142",
+  "connectorType": "CCS1",
+  "occurredAt": "2026-11-24T19:04:31Z",
+  "energyDeliveredKwh": 61.4,
+  "stateOfChargePct": 80.0,
+  "faultCode": null
+}
