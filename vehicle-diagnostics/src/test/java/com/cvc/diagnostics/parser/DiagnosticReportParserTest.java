@@ -2,16 +2,28 @@ package com.cvc.diagnostics.parser;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
 import com.cvc.diagnostics.TestReports;
 import com.cvc.diagnostics.model.DiagnosticReport;
 import com.cvc.diagnostics.model.DiagnosticTroubleCode;
 import com.cvc.diagnostics.model.Severity;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.yaml.snakeyaml.error.YAMLException;
 
 class DiagnosticReportParserTest {
 
+    private static final String PROBE_TAG = "!!com.cvc.diagnostics.parser.ConstructionProbe";
+
     private final DiagnosticReportParser parser = new DiagnosticReportParser();
+
+    @BeforeEach
+    void resetProbe() {
+        ConstructionProbe.INSTANCES.set(0);
+    }
 
     @Test
     void parsesReportHeaderFields() {
@@ -70,5 +82,24 @@ class DiagnosticReportParserTest {
     void rejectsEmptyDocument() {
         assertThatThrownBy(() -> parser.parse(""))
                 .isInstanceOf(InvalidReportException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"healthy", "air-touring-critical", "battery-degraded"})
+    void exportFormatIsUnchanged(String name) {
+        DiagnosticReport report = parser.parse(TestReports.load(name + ".yaml"));
+
+        assertThat(parser.toYaml(report)).isEqualTo(TestReports.loadResource("/exports/" + name + ".yaml"));
+    }
+
+    @Test
+    void rejectsGlobalTagThatWouldInstantiateArbitraryClass() {
+        String yaml = TestReports.load("healthy.yaml")
+                .replace("troubleCodes: []", "troubleCodes:\n  - " + PROBE_TAG + " {}");
+
+        Throwable thrown = catchThrowable(() -> parser.parse(yaml));
+
+        assertThat(ConstructionProbe.INSTANCES).as("instances created from YAML tags").hasValue(0);
+        assertThat(thrown).isInstanceOf(YAMLException.class).hasMessageContaining("Global tag is not allowed");
     }
 }

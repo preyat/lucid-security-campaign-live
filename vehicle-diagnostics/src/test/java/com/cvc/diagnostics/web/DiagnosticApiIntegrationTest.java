@@ -1,5 +1,6 @@
 package com.cvc.diagnostics.web;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -8,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.cvc.diagnostics.TestReports;
+import com.cvc.diagnostics.parser.ConstructionProbe;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -19,6 +21,7 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -74,6 +77,20 @@ class DiagnosticApiIntegrationTest {
         mvc.perform(post("/api/v1/diagnostics/reports").contentType("application/x-yaml").content(yaml))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("Invalid VIN: SYNEV1AB3RA900102"));
+    }
+
+    @Test
+    void rejectsReportWithGlobalTypeTag() throws Exception {
+        ConstructionProbe.INSTANCES.set(0);
+        String yaml = TestReports.load("healthy.yaml")
+                .replace("troubleCodes: []", "troubleCodes:\n  - !!com.cvc.diagnostics.parser.ConstructionProbe {}");
+
+        ResultActions result = mvc.perform(post("/api/v1/diagnostics/reports")
+                .contentType("application/x-yaml").content(yaml));
+
+        assertThat(ConstructionProbe.INSTANCES).as("instances created from YAML tags").hasValue(0);
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("Global tag is not allowed")));
     }
 
     @Test
