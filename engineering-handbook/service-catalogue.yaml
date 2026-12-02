@@ -1,0 +1,72 @@
+# Service catalogue — Connected Vehicle & Cloud (SYNTHETIC)
+# Fictional teams, channels, people and hostnames, created for a remediation training environment.
+# Fields:
+#   tier: 1 = customer- or vehicle-safety-impacting, 2 = business-critical, 3 = internal tooling
+#   exposure: internet | partner | internal | unknown   (POL-SEC-002)
+schema_version: 3
+last_reviewed: 2026-10-14
+services:
+  - id: vehicle-diagnostics
+    repository: vehicle-diagnostics
+    description: Ingests YAML diagnostic snapshots from the telematics gateway and serves vehicle health to the service-advisor portal.
+    owner_team: Connected Vehicle Platform
+    slack: "#cvp-diagnostics"
+    on_call: cvp-primary (PagerDuty, synthetic)
+    product_owner: R. Okafor (synthetic)
+    tier: 1
+    exposure: partner
+    exposure_notes: Reached by the telematics gateway (mTLS) and by the dealer service-advisor portal through the partner API gateway.
+    data_classification: Vehicle telemetry (synthetic VINs only in this environment)
+    runtime: Java 17 / Spring Boot 2.7 / Kubernetes (cvc-prod-eu1)
+    test_coverage: established
+    consumers: [service-advisor-portal, fleet-health-analytics]
+    upstream_dependencies: [telematics-gateway]
+    contracts: [REST /api/v1/vehicles/*, REST /api/v1/diagnostics/*]
+
+  - id: charging-notifications
+    repository: charging-notifications
+    description: Consumes charging-session events and sends push and e-mail notifications to vehicle owners.
+    owner_team: Energy Services
+    slack: "#energy-notify"
+    on_call: energy-services (PagerDuty, synthetic)
+    product_owner: M. Lindqvist (synthetic)
+    tier: 2
+    exposure: internet
+    exposure_notes: Event intake is internal (event bus). The notification lookup API is published to the mobile app through the public API gateway.
+    data_classification: Customer contact identifiers (synthetic)
+    runtime: Java 17 / Spring Boot 2.7 / Kubernetes (cvc-prod-eu1, cvc-prod-us2)
+    test_coverage: limited
+    consumers: [mobile-app-backend, customer-care-console]
+    upstream_dependencies: [charging-session-events (event bus), notification-gateway]
+    contracts: [docs/contracts/charging-session-event.v2.schema.json, docs/contracts/customer-notification.v1.schema.json]
+
+  - id: warranty-reporting
+    repository: warranty-reporting
+    description: Imports dealer warranty claims (CSV) and produces operational warranty reports.
+    owner_team: Aftersales Analytics   # transferred from Dealer Systems in 2026-Q3; handover ticket not linked
+    slack: "#aftersales-analytics"
+    on_call: null                      # not yet assigned after transfer
+    product_owner: null
+    tier: null                         # not assessed since transfer
+    exposure: unknown
+    exposure_notes: null
+    data_classification: Warranty claims, dealer identifiers (synthetic)
+    runtime: Python 3.11 / FastAPI
+    deployment: null                   # not present in the cvc-prod deployment inventory export of 2026-10-14
+    test_coverage: partial
+    consumers: [aftersales-dashboard]
+    upstream_dependencies:
+      - id: parts-pricing
+        endpoint: https://parts-pricing.svc.internal:8443
+        owner_team: null               # not recorded
+        notes: null
+    contracts: [REST /claims, REST /claims/import, REST /reports/*]
+
+# Shared platform components referenced above
+platform:
+  - id: partner-api-gateway
+    owner_team: Platform Engineering
+    exposure: internet
+  - id: telematics-gateway
+    owner_team: Connected Vehicle Platform
+    exposure: partner

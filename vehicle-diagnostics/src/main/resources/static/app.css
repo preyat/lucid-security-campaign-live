@@ -1,0 +1,25 @@
+body { font-family: system-ui, sans-serif; margin: 0; color: #1d2733; background: #f4f6f8; }
+header { display: flex; align-items: center; gap: 1rem; padding: 0.75rem 1.5rem; background: #1d2733; color: #fff; }
+header h1 { font-size: 1.25rem; margin: 0; }
+.tag { font-size: 0.75rem; padding: 0.1rem 0.5rem; border: 1px solid #8aa0b8; border-radius: 1rem; color: #c8d4e0; }
+main { max-width: 64rem; margin: 0 auto; padding: 1rem 1.5rem 3rem; }
+section { background: #fff; border: 1px solid #d8dee5; border-radius: 6px; padding: 1rem 1.25rem; margin-top: 1rem; }
+h2 { font-size: 1.05rem; margin-top: 0; }
+h3 { font-size: 0.95rem; margin-bottom: 0.25rem; }
+textarea { display: block; width: 100%; box-sizing: border-box; margin: 0.5rem 0; font-family: ui-monospace, monospace; font-size: 0.85rem; }
+input#vin { font-family: ui-monospace, monospace; width: 14rem; margin: 0 0.5rem; }
+button { padding: 0.35rem 0.9rem; cursor: pointer; }
+.result { margin-top: 0.5rem; font-size: 0.9rem; min-height: 1.2em; }
+.result.ok { color: #116329; }
+.result.error, .error { color: #b42318; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; margin: 0; }
+dt { color: #5b6b7c; }
+dd { margin: 0; font-weight: 600; }
+.status-OK { color: #116329; }
+.status-ATTENTION { color: #9a6700; }
+.status-BATTERY_DEGRADED { color: #bc4c00; }
+.status-SERVICE_REQUIRED { color: #b42318; }
+table { border-collapse: collapse; width: 100%; font-size: 0.85rem; }
+th, td { text-align: left; border-bottom: 1px solid #e3e8ee; padding: 0.3rem 0.4rem; vertical-align: top; }
+ul.dtc { margin: 0; padding-left: 1rem; }
+#download-link:not([hidden]) { display: inline-block; margin-top: 0.5rem; font-weight: 600; }

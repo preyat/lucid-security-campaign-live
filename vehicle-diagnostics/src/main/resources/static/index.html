@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vehicle Diagnostics</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header>
+  <h1>Vehicle Diagnostics</h1>
+  <span class="tag">Synthetic data only</span>
+</header>
+<main>
+  <section id="upload">
+    <h2>1. Upload a diagnostic report</h2>
+    <p>Choose a YAML report file or paste one below. It is sent to <code>POST /api/v1/diagnostics/reports</code>.</p>
+    <input type="file" id="report-file" accept=".yaml,.yml,application/x-yaml,text/yaml">
+    <textarea id="report-yaml" rows="12" spellcheck="false" placeholder="reportId: DR-...&#10;vin: SYN...&#10;..."></textarea>
+    <button id="upload-btn" type="button">Upload report</button>
+    <div id="upload-result" class="result" role="status"></div>
+  </section>
+
+  <section id="view">
+    <h2>2. View parsed results</h2>
+    <form id="vin-form">
+      <label for="vin">VIN</label>
+      <input id="vin" name="vin" maxlength="17" placeholder="SYNEV1AA1RA900101" autocomplete="off">
+      <button id="load-btn" type="submit">Load vehicle</button>
+    </form>
+    <div id="view-error" class="result error" role="status"></div>
+    <div id="health" hidden>
+      <h3>Health</h3>
+      <dl>
+        <dt>Status</dt><dd id="health-status"></dd>
+        <dt>Latest report</dt><dd id="health-report"></dd>
+        <dt>Captured at</dt><dd id="health-captured"></dd>
+        <dt>Battery state of health</dt><dd id="health-soh"></dd>
+        <dt>Active critical codes</dt><dd id="health-critical"></dd>
+      </dl>
+    </div>
+    <div id="reports" hidden>
+      <h3>Reports (newest first)</h3>
+      <table>
+        <thead><tr><th>Report ID</th><th>Captured at</th><th>Odometer (km)</th><th>Software</th><th>SoC %</th><th>SoH %</th><th>Trouble codes</th></tr></thead>
+        <tbody id="reports-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="download">
+    <h2>3. Download report</h2>
+    <p>Exports the latest report for the VIN above (<code>POST /api/v1/vehicles/{vin}/diagnostics/export</code>), then downloads it (<code>GET /api/v1/diagnostics/exports?name=</code>).</p>
+    <button id="export-btn" type="button" disabled>Export latest report</button>
+    <div id="export-result" class="result" role="status"></div>
+    <a id="download-link" hidden>Download</a>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

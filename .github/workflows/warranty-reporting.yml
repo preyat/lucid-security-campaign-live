@@ -1,0 +1,107 @@
+name: warranty-reporting
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    working-directory: warranty-reporting
+env:
+  TRIVY_VERSION: v0.76.2
+  SEMGREP_VERSION: 1.187.0
+jobs:
+  build:
+    name: wr-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip, cache-dependency-path: warranty-reporting/requirements.txt }
+      - run: |
+          pip install -r requirements.txt
+          python -m compileall -q app
+          python -c "import app.main"
+  unit-tests:
+    name: wr-unit-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip, cache-dependency-path: warranty-reporting/requirements.txt }
+      - run: pip install -r requirements.txt pytest
+      - run: python -m pytest -v tests/test_reports.py tests/test_parts_pricing.py --junitxml=unit.xml
+  integration-tests:
+    name: wr-integration-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip, cache-dependency-path: warranty-reporting/requirements.txt }
+      - run: pip install -r requirements.txt pytest
+      - run: python -m pytest -v tests/test_api.py --junitxml=integration.xml
+  security-scan:
+    name: wr-security-scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - name: Cache keys
+        id: keys
+        run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - name: Cache scanner binaries
+        id: scanners
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.local/bin
+            ~/.local/share/pipx
+            ~/.local/pipx
+          key: wr-scanners-v2-${{ env.TRIVY_VERSION }}-${{ env.SEMGREP_VERSION }}-pip-audit-2.10.1
+      - name: Cache vulnerability databases (refreshed daily)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/trivy
+            ~/.cache/pip-audit
+          key: wr-vulndb-${{ steps.keys.outputs.day }}
+          restore-keys: wr-vulndb-
+      - name: Scanner paths (runner default PIPX_HOME is /opt/pipx, outside the cache)
+        run: |
+          mkdir -p "$HOME/.local/bin" && echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          { echo "PIPX_HOME=$HOME/.local/share/pipx"; echo "PIPX_BIN_DIR=$HOME/.local/bin"; } >> "$GITHUB_ENV"
+      - name: Install scanners
+        if: steps.scanners.outputs.cache-hit != 'true'
+        run: |
+          curl -sSfL "https://raw.githubusercontent.com/aquasecurity/trivy/$TRIVY_VERSION/contrib/install.sh" | sh -s -- -b "$HOME/.local/bin" "$TRIVY_VERSION"
+          pipx install pip-audit==2.10.1
+          pipx install "semgrep==$SEMGREP_VERSION"
+      - name: pip-audit
+        run: |
+          # requirements.txt is a full lock (uv pip compile), so no resolver run is needed
+          pip-audit -r requirements.txt --no-deps --disable-pip || true
+          pip-audit -r requirements.txt --no-deps --disable-pip -f json -o pip-audit.json || true
+      - name: Trivy
+        run: |
+          trivy fs --scanners vuln --exit-code 0 -f json -o trivy.json .
+          trivy convert -f table trivy.json
+          trivy convert -f sarif -o trivy.sarif trivy.json
+      - name: Semgrep (organisation rules)
+        run: semgrep scan --metrics off --config ../security-findings/semgrep-rules/cvc-org-rules.yml --sarif -o semgrep.sarif app
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wr-security-reports
+          path: |
+            warranty-reporting/pip-audit.json
+            warranty-reporting/trivy.*
+            warranty-reporting/semgrep.sarif

@@ -1,0 +1,147 @@
+name: vehicle-diagnostics
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    working-directory: vehicle-diagnostics
+env:
+  TRIVY_VERSION: v0.76.2
+  GRYPE_VERSION: v0.122.1
+  SEMGREP_VERSION: 1.187.0
+jobs:
+  build:
+    name: vd-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17", cache: maven }
+      - run: mvn -B -ntp -s ../.github/maven-settings.xml -DskipTests package
+  unit-tests:
+    name: vd-unit-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17", cache: maven }
+      - run: mvn -B -ntp -s ../.github/maven-settings.xml test -Dtest='!*IntegrationTest,!*TraversalTest' -Dsurefire.failIfNoSpecifiedTests=false
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: vd-unit-reports, path: vehicle-diagnostics/target/surefire-reports/ }
+  integration-tests:
+    name: vd-integration-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17", cache: maven }
+      - run: mvn -B -ntp -s ../.github/maven-settings.xml test -Dtest='*IntegrationTest,*TraversalTest' -Dsurefire.failIfNoSpecifiedTests=false
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: vd-integration-reports, path: vehicle-diagnostics/target/surefire-reports/ }
+  security-scan:
+    name: vd-security-scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17", cache: maven }
+      - name: Populate local Maven repository (Trivy reads parent POMs and BOMs from ~/.m2)
+        run: mvn -B -ntp -s ../.github/maven-settings.xml dependency:resolve
+      - name: Cache keys
+        id: keys
+        run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - name: Cache scanner binaries
+        id: scanners
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.local/bin
+            ~/.local/share/pipx
+            ~/.local/pipx
+          key: vd-scanners-v2-${{ env.TRIVY_VERSION }}-${{ env.GRYPE_VERSION }}-${{ env.SEMGREP_VERSION }}
+      - name: Cache vulnerability databases (refreshed daily)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/trivy
+            ~/.cache/grype
+          key: vd-vulndb-${{ steps.keys.outputs.day }}
+          restore-keys: vd-vulndb-
+      - name: Scanner paths (runner default PIPX_HOME is /opt/pipx, outside the cache)
+        run: |
+          mkdir -p "$HOME/.local/bin" && echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          { echo "PIPX_HOME=$HOME/.local/share/pipx"; echo "PIPX_BIN_DIR=$HOME/.local/bin"; } >> "$GITHUB_ENV"
+      - name: Install scanners
+        if: steps.scanners.outputs.cache-hit != 'true'
+        run: |
+          curl -sSfL "https://raw.githubusercontent.com/aquasecurity/trivy/$TRIVY_VERSION/contrib/install.sh" | sh -s -- -b "$HOME/.local/bin" "$TRIVY_VERSION"
+          curl -sSfL "https://raw.githubusercontent.com/anchore/grype/$GRYPE_VERSION/install.sh" | sh -s -- -b "$HOME/.local/bin" "$GRYPE_VERSION"
+          pipx install "semgrep==$SEMGREP_VERSION"
+      - name: Trivy
+        run: |
+          trivy fs --scanners vuln --exit-code 0 -f json -o trivy.json .
+          trivy convert -f table trivy.json
+          trivy convert -f sarif -o trivy.sarif trivy.json
+      - name: Grype
+        run: |
+          grype dir:. -o table -o json=grype.json
+      - name: Semgrep (organisation rules)
+        run: semgrep scan --metrics off --config ../security-findings/semgrep-rules/cvc-org-rules.yml --sarif -o semgrep.sarif src
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vd-security-reports
+          path: |
+            vehicle-diagnostics/trivy.*
+            vehicle-diagnostics/grype.json
+            vehicle-diagnostics/semgrep.sarif
+  dependency-check:
+    name: vd-dependency-check
+    # Runs only after merge to main, so pull-request code never executes with the NVD key.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # NVD_API_KEY is an environment secret; the `nvd` environment only allows deployments from main.
+    environment: nvd
+    env:
+      NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        if: env.NVD_API_KEY != ''
+      - uses: actions/setup-java@v4
+        if: env.NVD_API_KEY != ''
+        with: { distribution: temurin, java-version: "17", cache: maven }
+      - uses: actions/cache@v4
+        if: env.NVD_API_KEY != ''
+        with:
+          path: ~/dc-data
+          key: dc-nvd-${{ github.run_id }}
+          restore-keys: dc-nvd-
+      - name: OWASP Dependency-Check
+        if: env.NVD_API_KEY != ''
+        run: |
+          curl -sSfL -o dc.zip https://github.com/dependency-check/DependencyCheck/releases/download/v12.1.0/dependency-check-12.1.0-release.zip
+          unzip -q dc.zip -d "$RUNNER_TEMP"
+          mvn -B -ntp -q -s ../.github/maven-settings.xml dependency:copy-dependencies -DincludeScope=runtime
+          "$RUNNER_TEMP/dependency-check/bin/dependency-check.sh" --project vehicle-diagnostics \
+            --scan target/dependency --format JSON --format HTML --disableOssIndex \
+            --data ~/dc-data --nvdApiKey "$NVD_API_KEY"
+      - name: Skipped
+        if: env.NVD_API_KEY == ''
+        working-directory: .
+        run: echo "NVD_API_KEY secret not set; Dependency-Check skipped."
+      - uses: actions/upload-artifact@v4
+        if: always() && env.NVD_API_KEY != ''
+        with: { name: vd-dependency-check, path: vehicle-diagnostics/dependency-check-report.* }

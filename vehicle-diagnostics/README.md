@@ -55,4 +55,30 @@ curl -X POST localhost:8081/api/v1/diagnostics/reports \
 curl localhost:8081/api/v1/vehicles/SYNEV1AA1RA900101/health
 ```
 
+## Web interface
+
+`mvn spring-boot:run` also serves a minimal web UI at http://localhost:8081/ (static HTML/JS in `src/main/resources/static`, no frontend build). It uses only the REST API above:
+
+| UI step | Endpoint(s) |
+|---|---|
+| Upload a YAML report (file picker or paste) | `POST /api/v1/diagnostics/reports` |
+| View parsed results for a VIN: health and report history with trouble codes | `GET /api/v1/vehicles/{vin}/health`, `GET /api/v1/vehicles/{vin}/diagnostics` |
+| Export and download the latest report | `POST /api/v1/vehicles/{vin}/diagnostics/export`, then `GET /api/v1/diagnostics/exports?name=` |
+
+Sample reports to upload: `src/test/resources/reports/*.yaml`.
+
+### Browser tests (Playwright, Python)
+
+`ui-tests/vehicle-diagnostics/` (at the repository root) holds pytest-playwright tests. They start the packaged jar on a free port with a temporary `DIAGNOSTICS_REPORT_DIR`, then upload, view and download through the UI. Run from the repository root:
+
+```bash
+(cd vehicle-diagnostics && mvn -B -DskipTests package)
+cd ui-tests/vehicle-diagnostics
+python3.11 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python -m playwright install chromium     # or skip and use an installed Chrome:
+.venv/bin/python -m pytest                          #   PLAYWRIGHT_CHROME_PATH=$(command -v google-chrome) .venv/bin/python -m pytest
+```
+
+Other options: `--headed` to watch the browser, `--browser-channel chrome` to use a system Google Chrome (as CI does), and `VD_BASE_URL=http://localhost:8081` to test a service that is already running instead of starting the jar. CI runs these tests in the `vd-ui-tests` job, which is not a required check.
+
 All VINs and reports in this repository are synthetic (WMI `SYN` is not an assigned manufacturer code).

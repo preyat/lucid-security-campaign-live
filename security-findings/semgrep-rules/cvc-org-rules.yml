@@ -1,0 +1,31 @@
+# Synthetic organisation-level Semgrep rules (Connected Vehicle & Cloud).
+rules:
+  - id: cvc-python-tls-hostname-verification-disabled
+    languages: [python]
+    severity: WARNING
+    message: >-
+      TLS hostname verification is disabled on an SSLContext. Outbound connections
+      will accept any certificate chained to the trusted CA, regardless of host name.
+    metadata:
+      cwe: ["CWE-297: Improper Validation of Certificate with Host Mismatch"]
+      category: security
+    pattern-either:
+      - pattern: $CTX.check_hostname = False
+      - pattern: ssl._create_unverified_context(...)
+  - id: cvc-java-file-from-request-parameter
+    languages: [java]
+    severity: ERROR
+    message: >-
+      A filesystem path is built from an HTTP request parameter. Check that the
+      resulting path cannot leave the intended directory.
+    metadata:
+      cwe: ["CWE-22: Improper Limitation of a Pathname to a Restricted Directory"]
+      category: security
+    patterns:
+      - pattern-inside: |
+          $RET $M(..., @RequestParam(...) String $NAME, ...) { ... }
+      - pattern-either:
+          - pattern: new File($DIR, $NAME)
+          - pattern: new java.io.File($DIR, $NAME)
+          - pattern: Paths.get($DIR, $NAME)
+          - pattern: $P.resolve($NAME)

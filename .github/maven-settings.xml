@@ -1,0 +1,11 @@
+<!-- CI Maven settings: Google Cloud Storage mirror of Maven Central (POL-ENG-003 demo note).
+     Maven Central rate-limits shared CI runners (HTTP 429). -->
+<settings>
+  <mirrors>
+    <mirror>
+      <id>gcs-central</id>
+      <mirrorOf>central</mirrorOf>
+      <url>https://maven-central.storage-download.googleapis.com/maven2</url>
+    </mirror>
+  </mirrors>
+</settings>
