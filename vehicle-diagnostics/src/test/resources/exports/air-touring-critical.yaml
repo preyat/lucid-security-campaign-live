@@ -1,0 +1,20 @@
+battery:
+  cellTempMaxC: 31.8
+  cellTempMinC: 27.4
+  packVoltage: 884.1
+  stateOfChargePct: 63.5
+  stateOfHealthPct: 94.2
+capturedAt: '2026-11-21T08:14:52Z'
+odometerKm: 41287
+reportId: DR-2026-11-000184
+softwareVersion: 2.6.4
+troubleCodes:
+- code: P0AA6
+  description: Hybrid/EV battery voltage system isolation fault
+  ecu: BMS
+  severity: CRITICAL
+- code: U0100
+  description: Lost communication with ECM/PCM "A"
+  ecu: VCU
+  severity: WARNING
+vin: SYNEV1AA1RA900101
