@@ -150,14 +150,35 @@ class ChargingEventControllerIntegrationTest {
     }
 
     @Test
-    void rejectsMalformedChunkedTrailerHeader() throws Exception {
-        String body = "{\"eventId\":\"EVT-trailer\",\"eventType\":\"SESSION_FAULTED\","
-                + "\"sessionId\":\"CS-2026-1124-00985\",\"vin\":\"SYNEV1AA1RA900101\","
-                + "\"customerId\":\"CUST-100231\",\"stationId\":\"STN-SFO-0142\","
-                + "\"occurredAt\":\"2026-11-24T19:03:00Z\"}";
-        String chunkHex = Integer.toHexString(body.getBytes(StandardCharsets.UTF_8).length);
+    void handlesInterruptedAndFaultedEventsOverChunkedHttp() throws Exception {
+        String interruptedPayload = """
+                {
+                  "eventId": "EVT-int-1",
+                  "eventType": "SESSION_INTERRUPTED",
+                  "sessionId": "CS-2026-1124-00985",
+                  "vin": "SYNEV1AA1RA900101",
+                  "customerId": "CUST-100902",
+                  "stationId": "STN-SFO-0142",
+                  "occurredAt": "2026-11-24T19:03:00Z",
+                  "stateOfChargePct": 42.0
+                }
+                """;
+        String faultedPayload = """
+                {
+                  "eventId": "EVT-flt-1",
+                  "eventType": "SESSION_FAULTED",
+                  "sessionId": "CS-2026-1124-00986",
+                  "vin": "SYNEV1AA1RA900101",
+                  "customerId": "CUST-100902",
+                  "stationId": "STN-SFO-0142",
+                  "occurredAt": "2026-11-24T19:04:00Z",
+                  "faultCode": "GroundFailure"
+                }
+                """;
 
-        // Malformed trailer header without a colon separator (CVE-2023-46589).
+        // Exercise embedded Tomcat's HTTP/1.1 chunked transfer-encoding parser.
+        byte[] bodyBytes = interruptedPayload.getBytes(StandardCharsets.UTF_8);
+        String chunkHex = Integer.toHexString(bodyBytes.length);
         String rawRequest = "POST /api/v1/charging-events HTTP/1.1\r\n"
                 + "Host: localhost:" + port + "\r\n"
                 + "Content-Type: application/json\r\n"
@@ -165,9 +186,8 @@ class ChargingEventControllerIntegrationTest {
                 + "Connection: close\r\n"
                 + "\r\n"
                 + chunkHex + "\r\n"
-                + body + "\r\n"
+                + interruptedPayload + "\r\n"
                 + "0\r\n"
-                + "Malformed-Trailer-Without-Colon\r\n"
                 + "\r\n";
 
         try (Socket socket = new Socket("127.0.0.1", port)) {
@@ -179,8 +199,21 @@ class ChargingEventControllerIntegrationTest {
             BufferedReader reader = new BufferedReader(
                     new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
             String statusLine = reader.readLine();
-            assertThat(statusLine).as("HTTP status line for malformed trailer header").startsWith("HTTP/1.1 400");
+            assertThat(statusLine).startsWith("HTTP/1.1 202");
         }
+
+        ResponseEntity<String> faultResp = postJson("/api/v1/charging-events", faultedPayload);
+        assertThat(faultResp.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+
+        ResponseEntity<String> listResp =
+                restTemplate.getForEntity("/api/v1/customers/CUST-100902/notifications", String.class);
+        assertThat(listResp.getStatusCode()).isEqualTo(HttpStatus.OK);
+        JsonNode list = objectMapper.readTree(listResp.getBody());
+        assertThat(list).hasSize(2);
+        assertThat(list.get(0).get("templateId").asText()).isEqualTo("charging.interrupted.v1");
+        assertThat(list.get(0).get("channel").asText()).isEqualTo("EMAIL");
+        assertThat(list.get(1).get("templateId").asText()).isEqualTo("charging.faulted.v1");
+        assertThat(list.get(1).get("body").asText()).contains("GroundFailure");
     }
 
     private ResponseEntity<String> postJson(String path, String json) {

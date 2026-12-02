@@ -19,6 +19,8 @@
 
   <properties>
     <java.version>17</java.version>
+    <!-- Override Spring Boot 2.7.5 BOM (9.0.68) to remediate CVE-2023-46589 (SEC-103) -->
+    <tomcat.version>9.0.124</tomcat.version>
   </properties>
 
   <dependencies>
