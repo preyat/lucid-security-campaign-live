@@ -1,7 +1,7 @@
 package com.cvc.diagnostics.web;
 
-import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,6 +39,7 @@ class ReportDownloadTraversalTest {
         Files.createDirectories(REPORT_DIR.resolve("archive"));
         Files.writeString(ROOT.resolve("secret.txt"), SECRET, StandardCharsets.UTF_8);
         Files.writeString(REPORT_DIR.resolve("archive").resolve("nested.yaml"), SECRET, StandardCharsets.UTF_8);
+        Files.createSymbolicLink(REPORT_DIR.resolve("linked.yaml"), ROOT.resolve("secret.txt"));
         registry.add("diagnostics.report-dir", REPORT_DIR::toString);
     }
 
@@ -48,6 +50,7 @@ class ReportDownloadTraversalTest {
         "archive/../../secret.txt",
         "..\\secret.txt",
         "archive/nested.yaml",
+        "linked.yaml",
         ".",
         ".."
     })
@@ -57,7 +60,7 @@ class ReportDownloadTraversalTest {
                 .andExpect(content().string(not(containsString(SECRET))));
     }
 
-    @org.junit.jupiter.api.Test
+    @Test
     void doesNotServeAbsolutePaths() throws Exception {
         mvc.perform(get("/api/v1/diagnostics/exports").param("name", ROOT.resolve("secret.txt").toString()))
                 .andExpect(status().isNotFound())
