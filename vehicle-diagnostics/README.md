@@ -19,7 +19,7 @@ telematics-gateway ──YAML──▶ POST /api/v1/diagnostics/reports
 
 | Package | Responsibility |
 |---|---|
-| `parser` | YAML report format (load and dump) |
+| `parser` | YAML report format (load and dump); explicit global YAML tags such as `!!java.net.URL` are rejected with 400 (SEC-101) |
 | `vin` | VIN format and check-digit validation |
 | `service` | Ingest rules, health status, export |
 | `web` | REST controllers and error mapping |
