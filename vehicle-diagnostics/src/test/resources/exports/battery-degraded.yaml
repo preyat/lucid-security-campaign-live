@@ -1,0 +1,12 @@
+battery:
+  cellTempMaxC: 35.2
+  cellTempMinC: 29.9
+  packVoltage: 861.7
+  stateOfChargePct: 41.0
+  stateOfHealthPct: 76.8
+capturedAt: '2026-11-22T17:40:03Z'
+odometerKm: 118904
+reportId: DR-2026-11-000207
+softwareVersion: 2.5.9
+troubleCodes: []
+vin: SYNEV2CA8SA900203

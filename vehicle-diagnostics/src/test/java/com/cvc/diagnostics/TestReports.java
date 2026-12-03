@@ -11,7 +11,11 @@ public final class TestReports {
     }
 
     public static String load(String name) {
-        try (InputStream in = TestReports.class.getResourceAsStream("/reports/" + name)) {
+        return loadResource("/reports/" + name);
+    }
+
+    public static String loadResource(String path) {
+        try (InputStream in = TestReports.class.getResourceAsStream(path)) {
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
